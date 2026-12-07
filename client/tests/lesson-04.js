@@ -74,10 +74,40 @@ test("loginUser return type includes token and CurrentUser", () => {
   );
 });
 
-test("registerUser return type includes CurrentUser", () => {
+// POST /auth/register responds with { data: { userId, name, email } } and
+// request() unwraps `data`, so registerUser resolves to { userId, name, email }.
+function registerUserReturnType(content) {
+  if (!content) return null;
+  const match = content.match(
+    /registerUser\s*(?:=\s*(?:async\s*)?)?\([\s\S]*?\)\s*:\s*Promise<([\s\S]*?)>\s*(?:\{|=>)/,
+  );
+  return match ? match[1].replace(/\s+/g, "").replace(/'/g, '"') : null;
+}
+
+function isRegisterResponseType(type) {
+  if (!type) return false;
+  const keys = ["email", "name", "userId"];
+  const literal = type.match(/^\{(.*)\}$/);
+  if (literal) {
+    const props = literal[1].split(/[;,]/).filter(Boolean);
+    return (
+      props.length === keys.length &&
+      props.every((prop) => /^\w+\??:string$/.test(prop)) &&
+      props.map((prop) => prop.split(/\??:/)[0]).sort().join() === keys.join()
+    );
+  }
+  if (type === 'Omit<CurrentUser,"likes">') return true;
+  const pick = type.match(/^Pick<CurrentUser,(.*)>$/);
+  if (pick) {
+    return pick[1].split("|").map((key) => key.replace(/"/g, "")).sort().join() === keys.join();
+  }
+  return false;
+}
+
+test("registerUser return type matches the register response", () => {
   assert(
-    has(api, "Promise<{ user: CurrentUser }>"),
-    "Annotate registerUser's return type as Promise<{ user: CurrentUser }>",
+    isRegisterResponseType(registerUserReturnType(api)),
+    "Annotate registerUser's return type with what POST /auth/register returns: Promise<{ userId: string; name: string; email: string }>",
   );
 });
 
