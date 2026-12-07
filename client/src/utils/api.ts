@@ -56,7 +56,7 @@ export function registerUser(
   name: string,
   email: string,
   password: string,
-): Promise<{ user: CurrentUser }> {
+): Promise<{ userId: string; name: string; email: string }> {
   return request(`${BASE_URL}/auth/register`, {
     method: "POST",
     body: JSON.stringify({ email, password, name }),
